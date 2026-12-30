@@ -1,0 +1,55 @@
+# SPDX-FileCopyrightText: 2026 The superseedr Contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[workspace]
+
+[package]
+name = "gop"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+publish = false
+license = "GPL-3.0-or-later"
+description = "A torrent app for macOS, built on the superseedr engine"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+superseedr = { path = "../..", features = ["desktop"] }
+base64 = "0.22"
+block2 = "0.6"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+objc2 = "0.6"
+objc2-app-kit = "0.3"
+objc2-core-foundation = "0.3"
+objc2-foundation = "0.3"
+objc2-uniform-type-identifiers = "0.3"
+objc2-user-notifications = "0.3"
+rfd = { version = "0.17", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# custom-protocol always, so that a plain cargo build serves the page the same way the bundle does.
+tauri = { version = "2.13", features = ["custom-protocol"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "sync", "time"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+# superseedr pins js-sys to 0.3.81 for its browser build. Tauri reaches, through reqwest, a crate that
+# wants a newer one. Both only matter in a browser, but Cargo has to find versions for every platform
+# and finds none. Nothing here is ever compiled for one, so an empty crate takes its place.
+# Drop this when superseedr moves on from js-sys 0.3.81.
+[patch.crates-io]
+wasm-streams = { path = "stubs/wasm-streams" }
+
+# Panics unwind here, unlike in most small apps: one in the engine has to reach the window as
+# "engine-stopped" and must not take the window with it.
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+strip = true
+
+[profile.dev.package."*"]
+debug = false
