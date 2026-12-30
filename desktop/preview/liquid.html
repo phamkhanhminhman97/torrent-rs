@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<title>Thử chất lỏng</title>
+<style>
+  body { margin: 0; font: 13px -apple-system, sans-serif; background: #f4f5f7; --drop-high: #ffc233; --drop-low: #ff9d0a; --drop-glint: rgb(255 246 214 / .85); --drop-coming: #ffdf94; --drop-bare: rgb(23 24 28 / .17); }
+  body.dark { background: #131417; --drop-high: #ffc440; --drop-low: #ff9a08; --drop-coming: #8a5c12; --drop-bare: rgb(255 255 255 / .17); }
+  canvas { display: block; width: 100%; height: 300px; margin-bottom: 24px; --inset: 200px; }
+  canvas:last-of-type { height: 420px; --inset: 0px; }
+</style>
+<canvas></canvas><canvas></canvas><canvas></canvas>
+<script type="module">
+  import { Liquid } from "../ui/liquid.js";
+  document.body.classList.toggle("dark", location.hash === "#dark");
+  const [a, b, c] = document.querySelectorAll("canvas");
+  const field = (n, test) => { const f = new Uint8Array(Math.ceil(n / 8)); for (let i = 0; i < n; i++) if (test(i)) f[i >> 3] |= 128 >> (i & 7); return f; };
+  const n = 1048, noise = (i) => Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1;
+  const have = (i) => i < 480 || noise(i) > 0.78;
+  window.first = new Liquid(a);
+  first.set({ key: 1, pieces: n, have: field(n, have), arriving: field(n, (i) => !have(i) && i < 700 && noise(i + 9) > 0.93), unavailable: field(n, (i) => !have(i) && i > 960) });
+  new Liquid(b).set({ key: 2, pieces: n, have: field(n, () => true), arriving: field(n, () => false), unavailable: field(n, () => false) });
+  window.arrow = new Liquid(c);
+  arrow.set({ key: 3, side: 24, shape: (x, y) => (Math.abs(x) < 1.6 && y > -6 && y < 3) || (y >= 1 && y < 6 && Math.abs(x) < 6 - y) ? 1 : 0 });
+  c.onpointermove = (event) => arrow.touch(event.clientX, event.clientY);
+  c.onpointerleave = () => arrow.touch();
+</script>
+</html>

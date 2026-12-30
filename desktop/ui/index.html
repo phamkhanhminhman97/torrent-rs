@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Góp</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <svg class="hidden" aria-hidden="true">
+    <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></symbol>
+    <symbol id="i-search" viewBox="0 0 20 20"><circle cx="9" cy="9" r="5"/><path d="m13 13 3.5 3.5"/></symbol>
+    <symbol id="i-tune" viewBox="0 0 20 20"><path d="M3 6.5h7.5M15.5 6.5H17M3 13.5h1.5M9.5 13.5H17"/><circle cx="13" cy="6.5" r="2.4"/><circle cx="7" cy="13.5" r="2.4"/></symbol>
+    <symbol id="i-down" viewBox="0 0 20 20"><path d="M10 4v12M5 11l5 5 5-5"/></symbol>
+    <symbol id="i-up" viewBox="0 0 20 20"><path d="M10 16V4M5 9l5-5 5 5"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 20 20"><path d="M7 5v10M13 5v10" stroke-width="3.2"/></symbol>
+    <symbol id="i-resume" viewBox="0 0 20 20"><path d="M7 4.8v10.4l8.4-5.2z" fill="currentColor"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 20 20"><rect x="5.6" y="5.6" width="8.8" height="8.8" rx="1.4" fill="currentColor"/></symbol>
+    <symbol id="i-share" viewBox="0 0 20 20"><path d="M10 16V4M5 9l5-5 5 5"/></symbol>
+    <symbol id="i-retry" viewBox="0 0 20 20"><path d="M15.8 8A6.2 6.2 0 1 0 16 12M16 4v4h-4"/></symbol>
+    <symbol id="i-reveal" viewBox="0 0 20 20"><path d="M2.8 14.8V5.6c0-.9.7-1.6 1.6-1.6h3.1l2 2h6.1c.9 0 1.6.7 1.6 1.6v7.2c0 .9-.7 1.6-1.6 1.6H4.4c-.9 0-1.6-.7-1.6-1.6z"/></symbol>
+    <symbol id="i-remove" viewBox="0 0 20 20"><path d="M4 6h12M8 6V4h4v2M5.6 6l.7 10h7.4l.7-10"/></symbol>
+    <symbol id="i-open" viewBox="0 0 20 20"><path d="M8 5H5v10h10v-3M11 4h5v5M16 4l-7 7"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 20 20"><rect x="7" y="7" width="9" height="9" rx="2"/><path d="M13 4H6a2 2 0 0 0-2 2v7"/></symbol>
+    <symbol id="i-back" viewBox="0 0 20 20"><path d="m12 4.5-5.5 5.5 5.5 5.5"/></symbol>
+    <symbol id="i-video" viewBox="0 0 20 20"><path class="solid" d="M4.5 5h6A2.5 2.5 0 0 1 13 7.5v5a2.5 2.5 0 0 1-2.500 2.500h-6A2.500 2.500 0 0 1 2 12.500v-5A2.500 2.500 0 0 1 4.500 5zM14.200 8.700l2.600-1.700a.75.75 0 0 1 1.200.6v4.800a.75.75 0 0 1-1.200.6l-2.600-1.700z"/></symbol>
+    <symbol id="i-audio" viewBox="0 0 20 20"><path class="solid" d="M7.200 5.300 15.500 3.500a.8.8 0 0 1 1 .8v8.600a2.400 2.400 0 1 1-1.700-2.300V7.200L8.900 8.500v6.200a2.400 2.400 0 1 1-1.700-2.300z"/></symbol>
+    <symbol id="i-image" viewBox="0 0 20 20"><path class="solid" fill-rule="evenodd" d="M4.500 3.500h11A2.500 2.500 0 0 1 18 6v8a2.500 2.500 0 0 1-2.500 2.500h-11A2.500 2.500 0 0 1 2 14V6a2.500 2.500 0 0 1 2.500-2.500zM7 9a1.700 1.700 0 1 0 0-3.400A1.700 1.700 0 0 0 7 9zm-3 5h12l-4-5.200-3 3.700-1.700-1.900z"/></symbol>
+    <symbol id="i-book" viewBox="0 0 20 20"><path class="solid" fill-rule="evenodd" d="M6 2.500h5.500L16 7v8.500a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2zM7 9.500V11h6V9.500zm0 3.200v1.500h4v-1.500z"/></symbol>
+    <symbol id="i-disc" viewBox="0 0 20 20"><path class="solid" fill-rule="evenodd" d="M10 2.500a7.500 7.500 0 1 1 0 15 7.500 7.500 0 0 1 0-15zm0 5.200a2.300 2.300 0 1 0 0 4.600 2.300 2.300 0 0 0 0-4.600z"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 20 20"><path class="solid" fill-rule="evenodd" d="M3.500 3.500h13A1.500 1.500 0 0 1 18 5v1.500a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1.500 1.500 0 0 1 1.500-1.500zM3 8.700h14v5.800a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zm5 1.600v1.700h4v-1.700z"/></symbol>
+    <symbol id="i-drop" viewBox="0 0 20 20"><path class="solid" d="M10 2.300c3.300 3.900 5.200 6.700 5.200 9.400a5.200 5.200 0 0 1-10.400 0c0-2.700 1.900-5.500 5.200-9.400z"/></symbol>
+  </svg>
+
+  <h1 class="hidden">Góp</h1>
+  <canvas id="field" role="img"></canvas>
+  <div class="grip" data-tauri-drag-region></div>
+
+  <main data-pane="list">
+    <aside class="list glass" data-label="listLabel">
+      <div class="list-top" data-tauri-drag-region>
+        <button type="button" id="open-add" class="round primary" data-name="add"><svg aria-hidden="true"><use href="#i-plus"/></svg></button>
+      </div>
+      <div class="search">
+        <svg aria-hidden="true"><use href="#i-search"/></svg>
+        <input id="search" type="search" data-label="search" data-placeholder="search" autocomplete="off" spellcheck="false">
+      </div>
+      <div id="torrents" class="groups"></div>
+      <p id="no-match" class="note" hidden></p>
+    </aside>
+
+    <article id="detail" class="detail" hidden>
+      <button type="button" id="back" class="glass capsule"><svg aria-hidden="true"><use href="#i-back"/></svg><span data-text="back"></span></button>
+      <div id="field-space" class="field-space"></div>
+      <div class="title">
+        <div>
+          <h2 id="name"></h2>
+          <p id="status"></p>
+        </div>
+        <p id="percent" class="percent"></p>
+      </div>
+      <div class="actions">
+        <button type="button" id="main-action"></button>
+        <button type="button" id="second-action"></button>
+        <button type="button" id="remove" class="danger"><svg aria-hidden="true"><use href="#i-remove"/></svg><span data-text="remove"></span></button>
+        <ul id="legend" class="legend"></ul>
+      </div>
+      <div class="segments" role="tablist" data-label="tabsLabel">
+        <button type="button" role="tab" id="tab-files" aria-controls="files"></button>
+        <button type="button" role="tab" id="tab-peers" aria-controls="peers"></button>
+        <button type="button" role="tab" id="tab-info" aria-controls="info" data-text="info"></button>
+      </div>
+      <div class="sheets">
+        <div id="files" class="sheet" role="tabpanel" aria-labelledby="tab-files"></div>
+        <div id="peers" class="sheet" role="tabpanel" aria-labelledby="tab-peers" hidden></div>
+        <div id="info" class="sheet" role="tabpanel" aria-labelledby="tab-info" hidden></div>
+      </div>
+    </article>
+  </main>
+
+  <section id="empty" class="empty" hidden>
+    <h2></h2>
+    <p></p>
+    <div>
+      <button type="button" id="empty-file" class="primary" data-text="chooseFile"></button>
+      <button type="button" id="empty-link" data-text="pasteLink"></button>
+    </div>
+  </section>
+
+  <div class="tools">
+    <div class="speed">
+      <button type="button" id="speed" class="glass capsule" aria-expanded="false" aria-controls="speed-panel">
+        <svg aria-hidden="true"><use href="#i-down"/></svg><span id="speed-down"></span>
+        <svg aria-hidden="true"><use href="#i-up"/></svg><span id="speed-up"></span>
+      </button>
+      <form id="speed-panel" class="panel" hidden></form>
+    </div>
+    <button type="button" id="open-settings" class="glass round" data-name="settings"><svg aria-hidden="true"><use href="#i-tune"/></svg></button>
+  </div>
+
+  <div id="banner" class="banner" role="alert" hidden><p></p><button type="button"></button></div>
+  <output id="field-tip" class="tip" hidden></output>
+  <div id="drop" class="drop" hidden><p data-text="dropHere"></p></div>
+  <div id="toast" class="toast" role="status" hidden><p></p><button type="button"></button></div>
+
+  <dialog id="add-dialog" aria-labelledby="add-title"></dialog>
+  <dialog id="remove-dialog" aria-labelledby="remove-title"></dialog>
+  <dialog id="settings-dialog" aria-labelledby="settings-title"></dialog>
+</body>
+</html>

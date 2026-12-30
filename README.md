@@ -1,3 +1,6 @@
+> [!NOTE]
+> This is a modified copy of [Jagalite/superseedr](https://github.com/Jagalite/superseedr) v1.0.18, changed in December 2026. It adds **Góp**, a macOS app on top of the same engine, in [`desktop/`](desktop/). To build it, install Rust and run `sh desktop/scripts/bundle.sh`. The app ends up in `desktop/dist/Góp.app`. Everything below is the original readme. The licence is still GPL-3.0-or-later.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Jagalite/superseedr-assets/main/superseedr_logo_transparent.gif">
   <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Jagalite/superseedr-assets/main/superseedr_logo_light_transparent.gif">

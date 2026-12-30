@@ -1,0 +1,6 @@
+# Build artifacts live outside the workspace so the codebase-memory watcher never sees them.
+[build]
+target-dir = "../../../../../../Library/Caches/gop/target"
+
+[env]
+MACOSX_DEPLOYMENT_TARGET = "13.0"

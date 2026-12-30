@@ -1,0 +1,7 @@
+/dist
+/preview/shots
+/app/gen
+/app/target
+.DS_Store
+# The root ignores every lock file. An app keeps its own.
+!/app/Cargo.lock

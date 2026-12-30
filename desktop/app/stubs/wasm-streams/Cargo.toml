@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: 2026 The superseedr Contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# An empty stand-in, see [patch.crates-io] in ../../Cargo.toml.
+[package]
+name = "wasm-streams"
+version = "0.5.0"
+edition = "2024"
+publish = false
+
+[lib]
+path = "lib.rs"
