@@ -8,6 +8,8 @@
 mod app;
 mod collection_capacity;
 mod config;
+#[cfg(all(feature = "desktop", not(target_arch = "wasm32")))]
+pub mod desktop;
 #[cfg(all(feature = "dht", not(target_arch = "wasm32")))]
 mod dht;
 #[cfg(all(not(feature = "dht"), not(target_arch = "wasm32")))]

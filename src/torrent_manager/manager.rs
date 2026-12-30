@@ -2091,6 +2091,10 @@ impl TorrentManager {
                             let _ = manager_tx
                                 .send(TorrentCommand::FatalStorageError(error.to_string()))
                                 .await;
+                            #[cfg(feature = "desktop")]
+                            let _ = manager_tx
+                                .send(TorrentCommand::FatalStorageError(error.to_string()))
+                                .await;
                             #[cfg(not(target_arch = "wasm32"))]
                             let _ = error;
                         }
@@ -3578,6 +3582,16 @@ impl TorrentManager {
     }
 
     fn publish_metrics_snapshot(&mut self, mut snapshot: TorrentMetrics) {
+        #[cfg(feature = "desktop")]
+        {
+            let layout = self.payload_layout();
+            let previous = self.metrics_tx.borrow().detail.clone();
+            snapshot.detail = Some(Arc::new(crate::desktop::detail::Detail::capture(
+                &self.state,
+                layout,
+                previous.as_deref(),
+            )));
+        }
         let state = &self.state;
         if self
             .telemetry
@@ -4714,6 +4728,10 @@ impl TorrentManager {
                         TorrentCommand::MetadataTorrent(torrent, metadata_length) => {
                             #[cfg(all(feature = "dht", feature = "pex"))]
                             if torrent.info.private == Some(1) {
+                                break Ok(());
+                            }
+                            #[cfg(feature = "desktop")]
+                            if crate::desktop::detail::refusal(&torrent.info).is_some() {
                                 break Ok(());
                             }
 

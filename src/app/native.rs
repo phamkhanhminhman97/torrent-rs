@@ -10,6 +10,9 @@ mod bootstrap;
 use bootstrap::*;
 mod cluster;
 mod control;
+#[cfg(feature = "desktop")]
+#[path = "../desktop/engine.rs"]
+pub(crate) mod desktop;
 mod ingest;
 mod integrity;
 mod network;
@@ -114,6 +117,8 @@ pub struct App {
     pub runtime_mode: AppRuntimeMode,
     /// No terminal UI: nothing may wait on an interactive prompt.
     pub(crate) headless: bool,
+    #[cfg(feature = "desktop")]
+    desktop: Option<desktop::Session>,
     pub shared_mode_enabled: bool,
     pub current_cluster_role: Option<AppClusterRole>,
     pub watched_paths: Vec<PathBuf>,

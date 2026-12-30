@@ -32,6 +32,8 @@ pub use activation::{
     Scoped,
 };
 pub use protocol::BlockInfo;
+#[cfg(feature = "desktop")]
+pub(crate) use runtime::port_is_free;
 #[cfg(not(target_arch = "wasm32"))]
 pub use runtime::{
     available_network_interfaces, NetworkHandle, NetworkLease, NetworkState, NetworkSupervisor,
