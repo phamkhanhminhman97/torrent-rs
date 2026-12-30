@@ -1,0 +1,914 @@
+name: Rust
+
+on:
+  push:
+    branches: [ "main", "develop" ]
+    tags:
+      - 'v*'
+  pull_request:
+    branches: [ "main", "develop" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  APP_NAME: superseedr
+  PROPTEST_CASES: 20000
+
+jobs:
+  build_linux:
+    timeout-minutes: 120
+    name: Build & Test (Linux)
+    # Run the full Linux gate for PRs, manual dispatches, and non-tag branch pushes.
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@1.95.0
+        with:
+          components: clippy,rustfmt
+          targets: wasm32-unknown-unknown
+
+      - name: Cache cargo
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            target/
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y iproute2 tcpdump
+
+      - name: Check Formatting
+        run: cargo fmt --all --check
+
+      - name: Run Default Feature Tests
+        run: cargo test --locked
+
+      - name: Lint with Clippy
+        run: cargo clippy --all-targets --all-features --locked -- -D warnings
+
+      - name: Run Tests
+        run: cargo test --all-targets --all-features --locked
+
+      - name: Run strict network binding leak test
+        run: |
+          TEST_BINARY=$(cargo test --locked --lib --all-features --no-run --message-format=json \
+            | jq -r 'select(.reason == "compiler-artifact" and .target.name == "superseedr" and .profile.test and .executable != null) | .executable' \
+            | tail -n 1)
+          test -n "$TEST_BINARY"
+          TEST_BINARY=$(realpath "$TEST_BINARY")
+          "$TEST_BINARY" --list --format terse \
+            | grep -Fx 'networking::runtime::tests::linux_network_namespace_strict_binding_probe: test' >/dev/null
+          sudo env PATH="$PATH" SUPERSEEDR_NETNS_TEST_BINARY="$TEST_BINARY" ./integration_tests/network_binding/run_netns_leak_test.sh
+
+      - name: Lint Private Build
+        run: cargo clippy --all-targets --no-default-features --locked -- -D warnings
+
+      - name: Run Private Build Tests
+        run: cargo test --all-targets --no-default-features --locked
+
+      - name: Verify Release Package
+        run: cargo package --allow-dirty --locked
+
+      - name: Verify Packaged Root Library for WASM
+        shell: bash
+        run: |
+          package_dir="$(mktemp -d)"
+          tar -xzf target/package/superseedr-*.crate -C "$package_dir"
+          manifest="$(find "$package_dir" -mindepth 2 -maxdepth 2 -name Cargo.toml -print -quit)"
+          test -n "$manifest"
+          cargo check --manifest-path "$manifest" --lib --target wasm32-unknown-unknown --locked
+
+  web_build:
+    timeout-minutes: 60
+    name: Web Build & Browser Contracts
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@1.95.0
+        with:
+          targets: wasm32-unknown-unknown
+          components: clippy
+
+      - name: Cache Cargo
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            web/wasm/target/
+          key: ${{ runner.os }}-superseedr-web-${{ hashFiles('Cargo.lock', 'web/wasm/Cargo.lock') }}
+
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install Pinned wasm-bindgen CLI
+        run: cargo install wasm-bindgen-cli --version 0.2.104 --locked
+
+      - name: Install Web Dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Run Host WASM Helpers
+        run: cargo test --manifest-path web/wasm/Cargo.toml --locked
+
+      - name: Check WASM Target
+        run: cargo check --manifest-path web/wasm/Cargo.toml --target wasm32-unknown-unknown --locked
+
+      - name: Lint WASM Target
+        run: cargo clippy --manifest-path web/wasm/Cargo.toml --target wasm32-unknown-unknown --all-targets --locked -- -D warnings
+
+      - name: Run Real-WASM Contracts
+        working-directory: web/wasm
+        env:
+          CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER: wasm-bindgen-test-runner
+        run: cargo test --target wasm32-unknown-unknown --locked
+
+      - name: Build Static Site
+        working-directory: web
+        run: npm run build
+
+      - name: Install Chromium
+        working-directory: web
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Bundled Browser Contracts
+        working-directory: web
+        run: npm run test:browser
+
+      - name: Run Native WebRTC Browser Contracts
+        run: cargo test --lib --all-features --locked torrent_manager::manager::rtc_contracts -- --ignored --test-threads=1
+
+      - name: Run Browser Storage Contracts
+        working-directory: web
+        run: npm run test:storage
+
+      - name: Lint Browser Torrent Engine
+        run: cargo clippy --lib --target wasm32-unknown-unknown --no-default-features --features webtorrent --locked -- -D warnings
+
+      - name: Build Production WebTorrent Site
+        working-directory: web
+        run: npm run build:webtorrent
+
+      - name: Run Browser Save All Contracts
+        working-directory: web
+        run: npm run test:save-all
+
+      - name: Run Live WebTorrent and Built Page Contracts
+        working-directory: web
+        env:
+          SUPERSEEDR_TEST_BUILT_UI: '1'
+        run: npm run test:webtorrent
+
+      - name: Upload WebTorrent Build Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: superseedr-webtorrent-static
+          path: web/client-dist
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Static Build Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: superseedr-web-static
+          path: web/dist
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Configure GitHub Pages
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        uses: actions/configure-pages@v6
+
+      - name: Upload GitHub Pages Artifact
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: web/dist
+
+  deploy_pages:
+    timeout-minutes: 15
+    name: Deploy WASM Site to GitHub Pages
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [web_build, publish_crates_io]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: superseedr-web-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy GitHub Pages Artifact
+        id: deployment
+        uses: actions/deploy-pages@v5
+
+  build_platform_smoke:
+    timeout-minutes: 120
+    name: Build & Test (${{ matrix.name }})
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.base_ref == 'main')
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS
+            runner: macos-latest
+          - name: Windows
+            runner: windows-latest
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@1.95.0
+
+      - name: Cache cargo
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            target/
+          key: ${{ runner.os }}-network-release-gate-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Lint with Clippy
+        run: cargo clippy --all-targets --all-features -- -D warnings
+
+      - name: Run Tests
+        run: cargo test --all-targets --all-features
+
+  package_linux:
+    timeout-minutes: 120
+    name: Build Linux Artifacts (${{ matrix.package_arch }}, ${{ matrix.suffix }})
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      matrix:
+        include:
+          - suffix: "normal"
+            flags: ""
+            runner: ubuntu-latest
+            package_arch: amd64
+            tar_arch: linux-amd64
+          - suffix: "private"
+            flags: --no-default-features
+            runner: ubuntu-latest
+            package_arch: amd64
+            tar_arch: linux-amd64
+          - suffix: "normal"
+            flags: ""
+            runner: ubuntu-24.04-arm
+            package_arch: arm64
+            tar_arch: linux-arm64
+          - suffix: "private"
+            flags: --no-default-features
+            runner: ubuntu-24.04-arm
+            package_arch: arm64
+            tar_arch: linux-arm64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@1.95.0
+      - name: Cache cargo
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            target/
+          key: ${{ runner.os }}-${{ matrix.tar_arch }}-cargo-${{ matrix.suffix }}-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libssl-dev pkg-config
+
+      - name: Install Pinned cargo-bundle
+        run: cargo install cargo-bundle --version 0.12.0 --locked
+
+      - name: Create Staging Directory
+        run: mkdir staging
+
+      # --- Build/Package Debian (.deb) ---
+      - name: Build Debian Package
+        run: cargo bundle --release --format deb ${{ matrix.flags }}
+
+      - name: Move Debian Package
+        run: |
+          DEB_FILE=$(find target/release/bundle/deb -name '*.deb')
+          if [ -z "$DEB_FILE" ]; then
+            echo "::error:: No .deb file found."
+            exit 1
+          fi
+          
+          if [ "${{ matrix.suffix }}" = "private" ]; then
+            FILE_NAME="${APP_NAME}-private_${{ github.ref_name }}_${{ matrix.package_arch }}.deb"
+          else
+            FILE_NAME="${APP_NAME}_${{ github.ref_name }}_${{ matrix.package_arch }}.deb"
+          fi
+          
+          echo "Moving $DEB_FILE to staging/$FILE_NAME"
+          mv "$DEB_FILE" "staging/$FILE_NAME"
+
+      # --- Build/Package GNU (.tar.gz) ---
+      - name: Build Release Binary
+        run: cargo build --release ${{ matrix.flags }}
+
+      - name: Package GNU Tarball
+        run: |
+          if [ "${{ matrix.suffix }}" = "private" ]; then
+            FILE_NAME="${APP_NAME}-private_${{ github.ref_name }}_${{ matrix.tar_arch }}.tar.gz"
+            TAR_DIR="${APP_NAME}-private_${{ github.ref_name }}_${{ matrix.tar_arch }}"
+          else
+            FILE_NAME="${APP_NAME}_${{ github.ref_name }}_${{ matrix.tar_arch }}.tar.gz"
+            TAR_DIR="${APP_NAME}_${{ github.ref_name }}_${{ matrix.tar_arch }}"
+          fi
+
+          mkdir -p "staging/$TAR_DIR"
+          cp "target/release/$APP_NAME" "staging/$TAR_DIR/"
+          cp README.md LICENSE "staging/$TAR_DIR/"
+          cp docs/CHANGELOG.md "staging/$TAR_DIR/CHANGELOG.md"
+          tar -C staging -czf "staging/$FILE_NAME" "$TAR_DIR"
+          rm -rf "staging/$TAR_DIR"
+
+      - name: Generate Checksums
+        run: |
+          cd staging
+          sha256sum *.deb *.tar.gz | tee SHA256SUMS
+
+      - name: Upload Linux Artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: superseedr-${{ matrix.tar_arch }}-${{ matrix.suffix }}-${{ github.ref_name }}
+          path: staging/*
+
+  bundle_macos:
+    timeout-minutes: 120
+    name: Build macOS Universal PKG (${{ matrix.suffix }})
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: macos-latest
+    env:
+      KEYCHAIN_NAME: build.keychain
+    strategy:
+      matrix:
+        include:
+          - suffix: "normal"
+            flags: ""
+          - suffix: "private"
+            flags: --no-default-features
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+    
+      - name: Cache cargo
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            target/
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Install Rust Apple Targets
+        run: |
+          rustup target add aarch64-apple-darwin
+          rustup target add x86_64-apple-darwin
+
+      - name: Pre-compile Rust Binaries
+        run: |
+          echo "Starting pre-compilation to separate build time from signing time..."
+          echo "Building x86_64..."
+          cargo build --release --target x86_64-apple-darwin ${{ matrix.flags }}
+          echo "Building aarch64..."
+          cargo build --release --target aarch64-apple-darwin ${{ matrix.flags }}
+
+      - name: Setup macOS Keychain and Certificate
+        id: setup_keychain
+        env:
+          APPLE_INSTALLER_CERT_P12_BASE64: ${{ secrets.APPLE_INSTALLER_CERT_P12_BASE64 }}
+          APPLE_INSTALLER_CERT_PASSWORD: ${{ secrets.APPLE_INSTALLER_CERT_PASSWORD }}
+        run: |
+          # Create a new keychain
+          security create-keychain -p "$RUNNER_TEMP" "$KEYCHAIN_NAME"
+          security list-keychains -s "$KEYCHAIN_NAME"
+          security default-keychain -s "$KEYCHAIN_NAME"
+          security unlock-keychain -p "$RUNNER_TEMP" "$KEYCHAIN_NAME"
+          
+          # Decode and import the .p12
+          echo $APPLE_INSTALLER_CERT_P12_BASE64 | base64 --decode > certificate.p12
+          security import certificate.p12 -k "$KEYCHAIN_NAME" -P "$APPLE_INSTALLER_CERT_PASSWORD" -T /usr/bin/codesign -T /usr/bin/productsign
+          rm certificate.p12
+          
+          # Set keychain to allow signing
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$RUNNER_TEMP" "$KEYCHAIN_NAME"
+          
+          echo "Waiting for keychain to settle..."
+          sleep 2
+
+          # Find the certificate's Common Name (CN).
+          CERT_CN=$(security find-identity -v "$KEYCHAIN_NAME" | grep "Developer ID Installer" | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
+
+          if [ -z "$CERT_CN" ]; then
+            echo "::error:: No valid codesigning identity found in keychain."
+            security find-identity -v "$KEYCHAIN_NAME" # Print all identities for debugging
+            exit 1
+          fi
+     
+          echo "Using certificate: $CERT_CN"
+          echo "CERT_NAME=$CERT_CN" >> $GITHUB_ENV
+      
+      - name: Execute Custom macOS Build Script
+        id: build_pkg
+        run: |
+          SCRIPT_PATH="scripts/build_osx_universal_pkg.sh"
+          chmod +x "$SCRIPT_PATH"
+          
+          set -o pipefail
+          
+          "$SCRIPT_PATH" \
+            ${{ github.ref_name }} \
+            ${{ matrix.suffix }} \
+            "${{ env.CERT_NAME }}" \
+            ${{ matrix.flags }} \
+            2>&1 | tee build_log.txt
+          
+          PKG_PATH=$(grep 'PKG_PATH=' build_log.txt | head -n 1 | sed -n 's/.*PKG_PATH=\(.*\)/\1/p' | tr -d '[:space:]')
+          
+          if [ -z "$PKG_PATH" ]; then
+            echo "::error::Build script finished, but 'PKG_PATH=' was not found in the log."
+            exit 1
+          fi
+          
+          echo "PKG_PATH found: $PKG_PATH"
+          echo "pkg_path=$PKG_PATH" >> $GITHUB_OUTPUT
+
+      - name: Notarize and Staple PKG
+        id: notarize
+        env:
+          APPLE_NOTARY_USERNAME: ${{ secrets.APPLE_NOTARY_USERNAME }}
+          APPLE_NOTARY_PASSWORD: ${{ secrets.APPLE_NOTARY_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          PKG_FILE_PATH="${{ steps.build_pkg.outputs.pkg_path }}"
+          echo "Submitting $PKG_FILE_PATH for notarization..."
+          
+          xcrun notarytool submit "$PKG_FILE_PATH" \
+            --apple-id "$APPLE_NOTARY_USERNAME" \
+            --password "$APPLE_NOTARY_PASSWORD" \
+            --team-id "$APPLE_TEAM_ID" \
+            --wait
+             
+          echo "Notarization successful. Stapling ticket..."
+          
+          xcrun stapler staple "$PKG_FILE_PATH"
+
+      - name: Stage macOS PKG
+        id: stage_pkg
+        run: |
+          mkdir -p staging
+          
+          PKG_SRC_PATH="${{ steps.build_pkg.outputs.pkg_path }}"
+          VERSION_TAG="${{ github.ref_name }}"
+          SUFFIX="${{ matrix.suffix }}"
+          
+          if [ "$SUFFIX" = "normal" ]; then
+              PKG_NAME="${{ env.APP_NAME }}-${VERSION_TAG}-universal-macos.pkg"
+          else
+              PKG_NAME="${{ env.APP_NAME }}-${VERSION_TAG}-${SUFFIX}-universal-macos.pkg"
+          fi
+          
+          DEST_PATH="staging/$PKG_NAME"
+          echo "Moving $PKG_SRC_PATH to $DEST_PATH"
+          mv "$PKG_SRC_PATH" "$DEST_PATH"
+           
+          echo "final_pkg_path=$DEST_PATH" >> $GITHUB_OUTPUT
+
+      - name: Cleanup Keychain
+        if: always() # Always run this, even if previous steps fail
+        run: |
+          security delete-keychain "$KEYCHAIN_NAME"
+
+      - name: Upload macOS PKG Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: superseedr-macos-${{ matrix.suffix }}-universal-${{ github.ref_name }} 
+          path: ${{ steps.stage_pkg.outputs.final_pkg_path }}
+        
+  build_windows:
+    timeout-minutes: 120
+    name: Build Windows Installers (${{ matrix.suffix }})
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: windows-latest
+    env:
+      WINDOWS_CERT_AVAILABLE: ${{ secrets.WINDOWS_CERT_P12_BASE64 != '' }}
+    strategy:
+      matrix:
+        include:
+          - suffix: "normal"
+            flags: ""
+          - suffix: "private"
+            flags: "--no-default-features"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Cache cargo
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            target/
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Install Rust MSVC Target
+        run: rustup target add x86_64-pc-windows-msvc
+        
+      - name: Install WiX Toolset v3
+        run: choco install wixtoolset --no-progress -y
+        
+      - name: Install cargo-wix
+        shell: pwsh
+        run: |
+          if (Get-Command cargo-wix -ErrorAction SilentlyContinue) {
+            Write-Host "Using cached cargo-wix"
+            cargo wix --version
+          } else {
+            cargo install cargo-wix
+          }
+
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Build MSI Installer (${{ matrix.suffix }})
+        id: build_msi
+        shell: pwsh
+        run: |
+          Remove-Item -LiteralPath "target/wix" -Recurse -Force -ErrorAction SilentlyContinue
+
+          if ("${{ matrix.flags }}" -eq "") {
+            # For the "normal" build, just run the default command.
+            # This runs 'cargo build --release' AND packages the MSI.
+            echo "Running: cargo wix --package superseedr"
+            cargo wix --package superseedr
+          } else {
+            # For the "private" build, we must build manually first.
+            
+            # 1. Run cargo build with our private flags
+            echo "Running: cargo build --release ${{ matrix.flags }}"
+            cargo build --release ${{ matrix.flags }}
+            
+            # 2. Run cargo wix with '--no-build' to package the binaries we just made
+            echo "Running: cargo wix --package superseedr --no-build"
+            cargo wix --package superseedr --no-build
+          }
+
+          
+          # Update the path: 'cargo wix' outputs to 'target/wix'
+          $MSI_FILE = Get-ChildItem -Path "target/wix" -Filter "*.msi" |
+            Sort-Object LastWriteTime -Descending |
+            Select-Object -First 1
+          if ($null -eq $MSI_FILE) { echo "::error:: No .msi file found"; exit 1; }
+          echo "msi_path=$($MSI_FILE.FullName)" >> $env:GITHUB_OUTPUT
+
+      - name: Build per-user EXE Installer (${{ matrix.suffix }})
+        id: build_exe
+        shell: pwsh
+        run: |
+          $VERSION_TAG = "${{ github.ref_name }}"
+          $INSTALLER_VERSION = $VERSION_TAG -replace '^[vV]', ''
+          if (-not $INSTALLER_VERSION) {
+            $INSTALLER_VERSION = $VERSION_TAG
+          }
+
+          $flavor = "${{ matrix.suffix }}"
+          Remove-Item -LiteralPath "target/installer/windows" -Recurse -Force -ErrorAction SilentlyContinue
+
+          .\scripts\build_windows_user_installer.ps1 -Flavor $flavor -Version $INSTALLER_VERSION -SkipBuild -Backend inno
+
+          $exe = Get-ChildItem -Path "target/installer/windows" -Filter "*.exe" |
+            Where-Object {
+              if ($flavor -eq "private") {
+                $_.Name -like "superseedr-private-*-x64-setup.exe"
+              } else {
+                $_.Name -like "superseedr-*-x64-setup.exe" -and $_.Name -notlike "superseedr-private-*"
+              }
+            } |
+            Sort-Object LastWriteTime -Descending |
+            Select-Object -First 1
+          if ($null -eq $exe) {
+            echo "::error:: No .exe installer found in target/installer/windows"
+            exit 1
+          }
+          echo "exe_path=$($exe.FullName)" >> $env:GITHUB_OUTPUT
+
+      - name: Sign Windows Installers (if secret is present)
+        # This step will be SKIPPED if the secret is empty
+        if: env.WINDOWS_CERT_AVAILABLE == 'true'
+        id: sign_windows
+        env:
+          WINDOWS_CERT_P12_BASE64: ${{ secrets.WINDOWS_CERT_P12_BASE64 }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        shell: pwsh
+        run: |
+          # Decode the certificate
+          [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($env:WINDOWS_CERT_P12_BASE64)) | Out-File -FilePath windows.pfx -Encoding OEM
+          
+          # Find signtool.exe (it's part of the Windows SDK)
+          $SIGNTOOL_PATH = (Get-ChildItem -Path "C:\Program Files (x86)\Windows Kits\10\bin" -Filter "signtool.exe" -Recurse | Sort-Object VersionInfo -Descending | Select-Object -First 1).FullName
+          if ($null -eq $SIGNTOOL_PATH) {
+            echo "::error:: signtool.exe not found."
+            exit 1
+          }
+          echo "Using signtool at $SIGNTOOL_PATH"
+
+          $INSTALLERS = @(
+            "${{ steps.build_msi.outputs.msi_path }}",
+            "${{ steps.build_exe.outputs.exe_path }}"
+          )
+          foreach ($INSTALLER_PATH in $INSTALLERS) {
+            echo "Signing $INSTALLER_PATH..."
+            & $SIGNTOOL_PATH sign /f "windows.pfx" /p $env:WINDOWS_CERT_PASSWORD /tr http://timestamp.digicert.com /td SHA256 $INSTALLER_PATH
+            if ($LASTEXITCODE -ne 0) {
+              exit $LASTEXITCODE
+            }
+          }
+          
+          # Clean up
+          Remove-Item windows.pfx
+
+      - name: Stage Windows Installers
+        shell: pwsh
+        run: |
+          # Use the git tag for the version, not the Cargo.toml version
+          $VERSION_TAG = "${{ github.ref_name }}"
+          $MSI_FILE_PATH = "${{ steps.build_msi.outputs.msi_path }}"
+          $EXE_FILE_PATH = "${{ steps.build_exe.outputs.exe_path }}"
+          
+          $SUFFIX = "${{ matrix.suffix }}"
+          if ($SUFFIX -eq "normal") {
+              $MSI_NAME = "${{ env.APP_NAME }}_${VERSION_TAG}_x64_en-US.msi"
+              $EXE_NAME = "${{ env.APP_NAME }}-${VERSION_TAG}-x64-setup.exe"
+          } else {
+              $MSI_NAME = "${{ env.APP_NAME }}-${SUFFIX}_${VERSION_TAG}_x64_en-US.msi"
+              $EXE_NAME = "${{ env.APP_NAME }}-${SUFFIX}-${VERSION_TAG}-x64-setup.exe"
+          }
+          New-Item -ItemType Directory -Force -Path staging | Out-Null
+
+          $MSI_DEST_PATH = "staging/$MSI_NAME"
+          $EXE_DEST_PATH = "staging/$EXE_NAME"
+          echo "Moving $MSI_FILE_PATH to $MSI_DEST_PATH"
+          mv $MSI_FILE_PATH $MSI_DEST_PATH
+          echo "Moving $EXE_FILE_PATH to $EXE_DEST_PATH"
+          mv $EXE_FILE_PATH $EXE_DEST_PATH
+
+          Get-ChildItem staging | Format-Table Name, Length, LastWriteTime
+
+          # Output the final staged name for the release body
+          echo "final_msi_name=$MSI_NAME" >> $env:GITHUB_OUTPUT
+          echo "final_exe_name=$EXE_NAME" >> $env:GITHUB_OUTPUT
+
+      - name: Upload Windows Installer Artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: superseedr-windows-${{ matrix.suffix }}-${{ github.ref_name }}
+          path: staging/*
+
+  build_and_push_docker: 
+    name: Docker (${{ matrix.flavor }})
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    needs: [package_linux, bundle_macos, build_windows]
+    strategy:
+      fail-fast: false
+      matrix:
+        flavor: [normal, private]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: jagatranvo/superseedr
+          tags: |
+            type=ref,event=tag${{ matrix.flavor == 'private' && ',suffix=-private' || '' }}
+            type=raw,value=${{ matrix.flavor == 'private' && 'private' || 'latest' }}
+            ${{ matrix.flavor == 'normal' && 'type=ref,event=tag' || '' }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./Dockerfile
+          push: ${{ startsWith(github.ref, 'refs/tags/') }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          platforms: linux/amd64,linux/arm64
+          cache-from: type=gha,scope=docker-${{ matrix.flavor }}
+          cache-to: type=gha,mode=max,scope=docker-${{ matrix.flavor }}
+          build-args: |
+            PRIVATE_BUILD=${{ matrix.flavor == 'private' }}
+
+      - name: Update Docker Hub Description
+        if: matrix.flavor == 'normal' && startsWith(github.ref, 'refs/tags/')
+        uses: peter-evans/dockerhub-description@v5
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+          repository: jagatranvo/superseedr
+          readme-filepath: ./README.md
+
+  release:
+    timeout-minutes: 120
+    name: Create GitHub Release
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    needs: [package_linux, bundle_macos, build_windows, build_and_push_docker]
+    steps:
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v8
+        with:
+          path: artifacts/
+          pattern: superseedr-*
+
+      - name: Set Release Version
+        run: echo "RELEASE_VERSION=${{ github.ref_name }}" >> $GITHUB_ENV
+      
+      - name: Create Release and Upload Artifacts
+        uses: softprops/action-gh-release@v3
+        with:
+          name: ${{ github.ref_name }}
+          body: |
+            ## Standard Builds (Recommended)
+            * **macOS Universal:** [superseedr-${{ env.RELEASE_VERSION }}-universal-macos.pkg](https://github.com/Jagalite/superseedr/releases/download/${{ github.ref_name }}/superseedr-${{ env.RELEASE_VERSION }}-universal-macos.pkg)
+            * **Linux Debian (amd64):** [superseedr_${{ env.RELEASE_VERSION }}_amd64.deb](https://github.com/Jagalite/superseedr/releases/download/${{ github.ref_name }}/superseedr_${{ env.RELEASE_VERSION }}_amd64.deb)
+            * **Linux Debian (arm64):** [superseedr_${{ env.RELEASE_VERSION }}_arm64.deb](https://github.com/Jagalite/superseedr/releases/download/${{ github.ref_name }}/superseedr_${{ env.RELEASE_VERSION }}_arm64.deb)
+            * **Linux Tarball (amd64):** [superseedr_${{ env.RELEASE_VERSION }}_linux-amd64.tar.gz](https://github.com/Jagalite/superseedr/releases/download/${{ github.ref_name }}/superseedr_${{ env.RELEASE_VERSION }}_linux-amd64.tar.gz)
+            * **Linux Tarball (arm64):** [superseedr_${{ env.RELEASE_VERSION }}_linux-arm64.tar.gz](https://github.com/Jagalite/superseedr/releases/download/${{ github.ref_name }}/superseedr_${{ env.RELEASE_VERSION }}_linux-arm64.tar.gz)
+            * **Windows (EXE, no admin):** [superseedr-${{ env.RELEASE_VERSION }}-x64-setup.exe](https://github.com/Jagalite/superseedr/releases/download/${{ github.ref_name }}/superseedr-${{ env.RELEASE_VERSION }}-x64-setup.exe)
+            * **Windows (MSI):** [superseedr_${{ env.RELEASE_VERSION }}_x64_en-US.msi](https://github.com/Jagalite/superseedr/releases/download/${{ github.ref_name }}/superseedr_${{ env.RELEASE_VERSION }}_x64_en-US.msi)
+            ---
+            ## Private Builds (Advanced)
+            These builds do not contain PEX or DHT in the final binary. Not recommended for normal users unless you have privacy requirements.
+            
+            * **macOS Universal:** [superseedr-${{ env.RELEASE_VERSION }}-private-universal-macos.pkg](https://github.com/Jagalite/superseedr/releases/download/${{ github.ref_name }}/superseedr-${{ env.RELEASE_VERSION }}-private-universal-macos.pkg)
+            * **Linux Debian (amd64):** [superseedr-private_${{ env.RELEASE_VERSION }}_amd64.deb](https://github.com/Jagalite/superseedr/releases/download/${{ github.ref_name }}/superseedr-private_${{ env.RELEASE_VERSION }}_amd64.deb)
+            * **Linux Debian (arm64):** [superseedr-private_${{ env.RELEASE_VERSION }}_arm64.deb](https://github.com/Jagalite/superseedr/releases/download/${{ github.ref_name }}/superseedr-private_${{ env.RELEASE_VERSION }}_arm64.deb)
+            * **Linux Tarball (amd64):** [superseedr-private_${{ env.RELEASE_VERSION }}_linux-amd64.tar.gz](https://github.com/Jagalite/superseedr/releases/download/${{ github.ref_name }}/superseedr-private_${{ env.RELEASE_VERSION }}_linux-amd64.tar.gz)
+            * **Linux Tarball (arm64):** [superseedr-private_${{ env.RELEASE_VERSION }}_linux-arm64.tar.gz](https://github.com/Jagalite/superseedr/releases/download/${{ github.ref_name }}/superseedr-private_${{ env.RELEASE_VERSION }}_linux-arm64.tar.gz)
+            * **Windows (EXE, no admin):** [superseedr-private-${{ env.RELEASE_VERSION }}-x64-setup.exe](https://github.com/Jagalite/superseedr/releases/download/${{ github.ref_name }}/superseedr-private-${{ env.RELEASE_VERSION }}-x64-setup.exe)
+            * **Windows (MSI):** [superseedr-private_${{ env.RELEASE_VERSION }}_x64_en-US.msi](https://github.com/Jagalite/superseedr/releases/download/${{ github.ref_name }}/superseedr-private_${{ env.RELEASE_VERSION }}_x64_en-US.msi)
+          files: |
+            artifacts/superseedr-linux-*-${{ github.ref_name }}/*.deb
+            artifacts/superseedr-linux-*-${{ github.ref_name }}/*.tar.gz
+            artifacts/superseedr-macos-*-universal-${{ github.ref_name }}/*.pkg
+            artifacts/superseedr-windows-*-${{ github.ref_name }}/*.exe
+            artifacts/superseedr-windows-*-${{ github.ref_name }}/*.msi
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+
+  publish_crates_io:
+    timeout-minutes: 120
+    name: Publish to Crates.io
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    needs: [release]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Cache cargo
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            # target/ is intentionally omitted for cargo publish
+          key: ${{ runner.os }}-cargo-registry-${{ hashFiles('**/Cargo.lock') }}
+      - name: Publish to crates.io
+        run: cargo publish
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CRATES_IO_TOKEN }}
+
+  npm_native:
+    name: npm native packages (optional)
+    continue-on-error: true
+    if: startsWith(github.ref, 'refs/tags/')
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            platform: linux-x64
+          - os: ubuntu-22.04-arm
+            platform: linux-arm64
+          - os: macos-15-intel
+            platform: darwin-x64
+          - os: macos-latest
+            platform: darwin-arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Verify publication version
+        shell: bash
+        run: |
+          VERSION=$(node --input-type=module -e "import {version} from './scripts/npm/package.mjs'; console.log(version)")
+          test "$GITHUB_REF" = "refs/tags/v$VERSION"
+      - run: node --test scripts/npm/test.mjs scripts/npm/publish.test.mjs
+      - run: cargo build --release --locked
+      - name: Package and smoke test
+        shell: bash
+        run: |
+          BINARY=target/release/superseedr
+          if [ "$RUNNER_OS" = Windows ]; then BINARY="$BINARY.exe"; fi
+          node scripts/npm/package.mjs npm-dist '${{ matrix.platform }}' "$BINARY"
+          node scripts/npm/package.mjs npm-dist launcher
+          node scripts/npm/smoke.mjs npm-dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: npm-${{ matrix.platform }}
+          path: npm-dist/**/*.tgz
+
+
+  publish_npm:
+    name: Publish to npm (optional)
+    continue-on-error: true
+    timeout-minutes: 20
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [release, npm_native]
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: npm-*
+          path: npm-artifacts
+      - name: Publish platform packages, then launcher
+        shell: bash
+        run: |
+          # Require every platform artifact before publishing any package.
+          FILES=()
+          for PLATFORM in darwin-arm64 darwin-x64 linux-arm64 linux-x64; do
+            FILE=$(find npm-artifacts -name "superseedr-$PLATFORM-*.tgz" -print -quit)
+            test -n "$FILE"
+            FILES+=("$FILE")
+          done
+          FILE=$(find npm-artifacts -name 'superseedr-[0-9]*.tgz' -print -quit)
+          test -n "$FILE"
+          FILES+=("$FILE")
+          node scripts/npm/publish.mjs "${FILES[@]}"

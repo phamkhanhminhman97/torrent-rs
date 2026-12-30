@@ -1,0 +1,84 @@
+name: Integration Cluster CLI
+
+on:
+  pull_request:
+
+jobs:
+  rust_checks:
+    name: Rust Checks
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@1.95.0
+
+      - name: Cache cargo
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            target/
+          key: ${{ runner.os }}-cluster-cli-rust-checks-cargo-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Check formatting
+        run: cargo fmt --all --check
+
+      - name: Lint with clippy
+        run: cargo clippy --all-targets --all-features -- -D warnings
+
+      - name: Run Rust tests
+        run: cargo test --all-targets --all-features
+
+  cluster_cli:
+    name: Cluster CLI
+    needs: rust_checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@1.95.0
+
+      - name: Cache cargo
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            target/
+          key: ${{ runner.os }}-cluster-cli-cargo-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-integration.txt
+
+      - name: Run cluster CLI integration lane
+        env:
+          RUN_CLUSTER_CLI: "1"
+        run: |
+          python -m pytest integration_tests/cluster_cli/tests -m cluster_cli
+
+      - name: Upload cluster CLI artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: cluster-cli-artifacts-${{ github.run_id }}
+          # Generated palette templates are reproducible and may be private to the container user.
+          path: |
+            integration_tests/artifacts/cluster_cli/
+            !integration_tests/artifacts/cluster_cli/**/themes/templates/**
