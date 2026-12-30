@@ -316,6 +316,10 @@ impl UiTelemetry {
         // A queued metric can predate those updates; replaying its priorities here
         // would revert user intent in the UI and in the next saved checkpoint.
         display_state.latest_state.file_verified_bytes = message.file_verified_bytes;
+        #[cfg(feature = "desktop")]
+        {
+            display_state.latest_state.detail = message.detail;
+        }
         display_state.latest_state.data_available = message.data_available;
         display_state.latest_state.is_complete = message.is_complete;
         display_state.latest_state.total_size = message.total_size;

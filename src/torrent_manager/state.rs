@@ -424,6 +424,8 @@ pub struct TorrentState {
     pub multi_file_info: Option<MultiFileInfo>,
     pub file_priorities: HashMap<usize, FilePriority>,
     pub data_available: bool,
+    #[cfg(feature = "desktop")]
+    pub storage_fault: bool,
     pub pending_disconnects: Vec<String>,
     pub pending_failures: Vec<String>,
     pub accepting_new_peers: bool,
@@ -476,6 +478,8 @@ impl Default for TorrentState {
             multi_file_info: None,
             file_priorities: HashMap::new(),
             data_available: true,
+            #[cfg(feature = "desktop")]
+            storage_fault: false,
             pending_disconnects: Vec::new(),
             pending_failures: Vec::new(),
             accepting_new_peers: true,
@@ -2022,6 +2026,10 @@ impl TorrentState {
                 }
 
                 let mut effects = Vec::new();
+                #[cfg(feature = "desktop")]
+                {
+                    self.storage_fault = false;
+                }
 
                 if self.piece_manager.bitfield.get(piece_index as usize) == Some(&PieceStatus::Done)
                 {
@@ -2078,6 +2086,10 @@ impl TorrentState {
             Action::PieceWriteFailed { piece_index } => {
                 if piece_index as usize >= self.piece_manager.bitfield.len() {
                     return vec![Effect::DoNothing];
+                }
+                #[cfg(feature = "desktop")]
+                {
+                    self.storage_fault = true;
                 }
                 self.writing_pieces.remove(&piece_index);
                 self.piece_manager.requeue_pending_to_need(piece_index);
@@ -2548,6 +2560,10 @@ impl TorrentState {
                 }
 
                 let mut effects = Vec::new();
+                #[cfg(feature = "desktop")]
+                {
+                    self.storage_fault = false;
+                }
 
                 effects.extend(self.update(Action::ConnectToWebSeeds));
 
@@ -2693,6 +2709,8 @@ impl TorrentState {
                 }
 
                 let mut effects = Vec::new();
+                #[cfg(feature = "desktop")]
+                effects.extend(crate::desktop::detail::wake_for_chosen_files(self));
 
                 if self.torrent.is_some() && self.multi_file_info.is_none() {
                     self.rebuild_multi_file_info();
@@ -2759,7 +2777,13 @@ impl TorrentState {
                 ]
             }
 
-            Action::FatalError => self.update(Action::Pause),
+            Action::FatalError => {
+                #[cfg(feature = "desktop")]
+                {
+                    self.storage_fault = true;
+                }
+                self.update(Action::Pause)
+            }
         }
     }
 

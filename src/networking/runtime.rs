@@ -2536,6 +2536,13 @@ fn interface_snapshot(interface_name: &str) -> io::Result<InterfaceSnapshot> {
     })
 }
 
+/// Whether both transports could listen on this port for every IPv4 address.
+#[cfg(feature = "desktop")]
+pub(crate) fn port_is_free(port: u16) -> bool {
+    let address = (Ipv4Addr::UNSPECIFIED, port);
+    std::net::TcpListener::bind(address).is_ok() && std::net::UdpSocket::bind(address).is_ok()
+}
+
 #[cfg(unix)]
 pub fn available_network_interfaces() -> io::Result<Vec<NetworkInterfaceInfo>> {
     let mut interfaces = BTreeMap::<String, NetworkInterfaceInfo>::new();

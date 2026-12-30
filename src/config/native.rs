@@ -35,6 +35,33 @@ const LAUNCHER_HOST_ID_FILE: &str = "launcher_host_id.toml";
 // Selected once at startup, before logging or any configuration discovery.
 static XDG_PATHS: OnceLock<XdgPaths> = OnceLock::new();
 
+#[cfg(feature = "desktop")]
+static DESKTOP_HOME: OnceLock<PathBuf> = OnceLock::new();
+
+/// Keeps every file under `home`. Shared configuration and environment
+/// overrides belong to the terminal client, so both are off from here on.
+#[cfg(feature = "desktop")]
+pub(crate) fn use_desktop_home(home: &Path) -> io::Result<()> {
+    if DESKTOP_HOME.get_or_init(|| home.to_path_buf()) != home {
+        return Err(io::Error::new(
+            io::ErrorKind::AlreadyExists,
+            "this process already uses another home",
+        ));
+    }
+    XDG_PATHS
+        .get_or_init(|| XdgPaths {
+            config: home.join("config"),
+            data: home.join("data"),
+            state: home.join("state"),
+        })
+        .create_dirs()
+}
+
+#[cfg(feature = "desktop")]
+pub(crate) fn has_desktop_home() -> bool {
+    DESKTOP_HOME.get().is_some()
+}
+
 #[derive(Debug)]
 struct XdgPaths {
     config: PathBuf,
@@ -1258,6 +1285,10 @@ fn load_launcher_host_id() -> io::Result<Option<String>> {
 }
 
 fn resolve_shared_config_selection() -> io::Result<Option<SharedConfigSelection>> {
+    #[cfg(feature = "desktop")]
+    if has_desktop_home() {
+        return Ok(None);
+    }
     let env_path = env_var_os_case_insensitive(SHARED_CONFIG_DIR_ENV)
         .filter(|value| !value.is_empty())
         .map(expand_home_path)
@@ -1627,6 +1658,10 @@ fn apply_env_overrides(settings: &Settings) -> io::Result<Settings> {
 
     if resolved.client_port == 0 {
         resolved.randomize_client_port = true;
+    }
+    #[cfg(feature = "desktop")]
+    if has_desktop_home() {
+        return Ok(resolved);
     }
     if let Some(client_port) = parse_client_port_env_override()? {
         match client_port {
@@ -3117,6 +3152,10 @@ where
 }
 
 pub fn additional_watch_paths() -> Vec<PathBuf> {
+    #[cfg(feature = "desktop")]
+    if has_desktop_home() {
+        return Vec::new();
+    }
     resolve_additional_watch_paths_from_sources(env::vars_os())
 }
 

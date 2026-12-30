@@ -11,7 +11,7 @@ impl App {
         &mut self,
         terminal: &mut Terminal<CrosstermBackend<Stdout>>,
     ) -> Result<(), Box<dyn std::error::Error>> {
-        let result = self.run_event_loop(Some(&mut *terminal), None).await;
+        let result = self.run_event_loop(Some(&mut *terminal), None, None).await;
         self.finish_run(Some(terminal)).await;
         result
     }
@@ -23,7 +23,21 @@ impl App {
         attach: &AttachPublisher,
     ) -> Result<(), Box<dyn std::error::Error>> {
         self.headless = true;
-        let result = self.run_event_loop(None, Some(attach)).await;
+        let result = self.run_event_loop(None, Some(attach), None).await;
+        self.finish_run(None).await;
+        result
+    }
+
+    /// Runs behind a desktop window. Views go out and commands come in on `link`.
+    #[cfg(feature = "desktop")]
+    pub(crate) async fn run_desktop(
+        &mut self,
+        session: super::desktop::Session,
+        link: &mut DesktopLink,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        self.headless = true;
+        self.desktop = Some(session);
+        let result = self.run_event_loop(None, None, Some(link)).await;
         self.finish_run(None).await;
         result
     }
@@ -47,6 +61,7 @@ impl App {
         &mut self,
         mut terminal: Option<&mut Terminal<CrosstermBackend<Stdout>>>,
         attach: Option<&AttachPublisher>,
+        mut desktop: Option<&mut DesktopLink>,
     ) -> Result<(), Box<dyn std::error::Error>> {
         if let Some(size) = terminal.as_ref().and_then(|terminal| terminal.size().ok()) {
             self.app_state.screen_area = Rect::new(0, 0, size.width, size.height);
@@ -61,7 +76,9 @@ impl App {
         let mut terminate = terminate_signal(terminal.is_none());
         self.startup_network_history_restore();
         self.startup_activity_history_restore();
-        self.startup_version_checker();
+        if desktop.is_none() {
+            self.startup_version_checker();
+        }
 
         let mut sys = System::new();
 
@@ -212,6 +229,12 @@ impl App {
                     self.handle_app_command(command).await;
                 },
 
+                event = next_desktop_event(desktop.as_deref_mut()) => {
+                    if let Some(desktop) = desktop.as_deref_mut() {
+                        self.handle_desktop_event(desktop, event).await;
+                    }
+                }
+
                 Some(event) = self.tui_event_rx.recv() => {
                     self.clamp_selected_indices();
                     crate::tui::runtime::handle_event(self, event).await;
@@ -263,6 +286,9 @@ impl App {
                     self.app_state.ui.needs_redraw = true;
                     if let Some(attach) = attach {
                         self.publish_attach_snapshot(attach);
+                    }
+                    if let Some(desktop) = desktop.as_deref() {
+                        self.tick_desktop(desktop).await;
                     }
                 }
 
@@ -647,6 +673,8 @@ impl App {
                 scope_id,
             } => {
                 if self.network_activation.is_current(scope_id) {
+                    #[cfg(feature = "desktop")]
+                    self.note_desktop_visitor(peer_addr.ip());
                     self.mark_peer_port_open(peer_addr, transport);
                 } else {
                     let active_scope_id = self
@@ -934,6 +962,37 @@ fn attach_has_clients(attach: &AttachPublisher) -> bool {
 #[cfg(not(unix))]
 fn attach_has_clients(attach: &AttachPublisher) -> bool {
     match *attach {}
+}
+
+#[cfg(feature = "desktop")]
+type DesktopLink = super::desktop::Link;
+#[cfg(feature = "desktop")]
+type DesktopEvent = super::desktop::Event;
+/// Without the feature no window can be attached, so none of this ever runs.
+#[cfg(not(feature = "desktop"))]
+type DesktopLink = std::convert::Infallible;
+#[cfg(not(feature = "desktop"))]
+type DesktopEvent = std::convert::Infallible;
+
+async fn next_desktop_event(desktop: Option<&mut DesktopLink>) -> DesktopEvent {
+    match desktop {
+        #[cfg(feature = "desktop")]
+        Some(link) => link.next().await,
+        #[cfg(not(feature = "desktop"))]
+        Some(link) => match *link {},
+        None => std::future::pending().await,
+    }
+}
+
+#[cfg(not(feature = "desktop"))]
+impl App {
+    async fn handle_desktop_event(&mut self, link: &mut DesktopLink, _event: DesktopEvent) {
+        match *link {}
+    }
+
+    async fn tick_desktop(&mut self, link: &DesktopLink) {
+        match *link {}
+    }
 }
 
 /// Resolves on SIGTERM, so service managers get a graceful stop in headless

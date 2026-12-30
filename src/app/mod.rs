@@ -143,6 +143,8 @@ mod throttle;
 use throttle::*;
 #[cfg(not(target_arch = "wasm32"))]
 mod native;
+#[cfg(all(feature = "desktop", not(target_arch = "wasm32")))]
+pub(crate) use native::desktop as native_desktop;
 #[cfg(not(target_arch = "wasm32"))]
 pub use native::App;
 

@@ -302,6 +302,8 @@ impl App {
             app_persistence,
             runtime_mode,
             headless: false,
+            #[cfg(feature = "desktop")]
+            desktop: None,
             shared_mode_enabled,
             current_cluster_role,
             watched_paths,

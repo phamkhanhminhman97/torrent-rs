@@ -774,7 +774,7 @@ fn apply_startup_network_interface_from(
     Ok(())
 }
 
-fn apply_persisted_network_interface(
+pub(crate) fn apply_persisted_network_interface(
     settings: &mut Settings,
     requested_interface: &str,
     interfaces: &[NetworkInterfaceInfo],
@@ -1371,7 +1371,7 @@ fn get_lock_path() -> Option<PathBuf> {
     })
 }
 
-fn try_acquire_app_lock() -> io::Result<Option<File>> {
+pub(crate) fn try_acquire_app_lock() -> io::Result<Option<File>> {
     let Some(lock_path) = get_lock_path() else {
         return Ok(None);
     };
@@ -3880,7 +3880,7 @@ fn cleanup_terminal() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-fn generate_client_id_string() -> String {
+pub(crate) fn generate_client_id_string() -> String {
     const RANDOM_LEN: usize = 12;
 
     let mut rng = rand::rng();

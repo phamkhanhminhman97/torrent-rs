@@ -57,6 +57,9 @@ pub struct TorrentMetrics {
     /// Populated by browser managers; native managers leave this empty.
     #[serde(skip)]
     pub file_verified_bytes: Vec<Option<u64>>,
+    #[cfg(feature = "desktop")]
+    #[serde(skip)]
+    pub(crate) detail: Option<Arc<crate::desktop::detail::Detail>>,
     pub data_available: bool,
     pub is_complete: bool,
     pub number_of_successfully_connected_peers: usize,
@@ -124,6 +127,8 @@ impl Default for TorrentMetrics {
             file_count: None,
             file_priorities: HashMap::new(),
             file_verified_bytes: Vec::new(),
+            #[cfg(feature = "desktop")]
+            detail: None,
             data_available: true,
             is_complete: false,
             number_of_successfully_connected_peers: 0,

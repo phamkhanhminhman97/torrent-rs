@@ -14,7 +14,7 @@ exclude = ["web/**"]
 [workspace]
 members = [".", "fuzz"]
 default-members = ["."]
-exclude = ["web/wasm"]
+exclude = ["web/wasm", "desktop"]
 resolver = "2"
 
 [profile.release]
@@ -54,6 +54,8 @@ pex = []
 synthetic-load = []
 # Opt-in browser harness exports; excluded from both shipped entrypoints.
 browser-contract = []
+# Library entry point for a desktop window. Native targets only.
+desktop = []
 webtorrent = ["dep:webrtc", "dep:webrtc-sctp", "dep:tokio-tungstenite", "dep:futures-util", "dep:rustls"]
 
 

@@ -142,6 +142,8 @@ impl App {
         if let Some(network_binding) = &self.persisted_network_binding_override {
             payload.settings.network_binding = network_binding.clone();
         }
+        #[cfg(feature = "desktop")]
+        self.correct_desktop_checkpoint(&mut payload.settings);
         let network_history_request_id = payload
             .network_history
             .as_ref()
@@ -231,6 +233,10 @@ impl App {
         if !self.cluster_capabilities().can_write_shared_state {
             return;
         }
+        #[cfg(feature = "desktop")]
+        if self.hold_desktop_metadata(info_hash, torrent) {
+            return;
+        }
 
         let entry = TorrentMetadataEntry {
             info_hash_hex: hex::encode(info_hash),
@@ -276,6 +282,11 @@ impl App {
         torrent_name: &str,
         file_priorities: &HashMap<usize, FilePriority>,
     ) {
+        // A guess made from the link would pass for a real file list.
+        #[cfg(feature = "desktop")]
+        if crate::config::has_desktop_home() {
+            return;
+        }
         let Some(length) = extract_magnet_exact_length(magnet_link) else {
             return;
         };
