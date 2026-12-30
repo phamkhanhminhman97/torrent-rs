@@ -102,7 +102,7 @@ crossterm = "0.29.0"
 directories = "6.0"
 feed-rs = "2.3.1"
 libc = "0.2.186"
-notify = "8.2.0"
+notify = "9.0.1"
 ratatui = { version = "=0.30.2", default-features = false, features = ["crossterm_0_29"] }
 # Enable color serialization without enabling Serde on terminal backends.
 ratatui-core = { version = "0.1.2", default-features = false, features = ["serde"] }
