@@ -19,9 +19,3 @@ updates:
         update-types:
           - minor
           - patch
-
-  # Optional: Also monitor GitHub Actions (if you use them)
-  - package-ecosystem: "github-actions"
-    directory: "/"
-    schedule:
-      interval: "monthly"
