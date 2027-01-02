@@ -31,7 +31,7 @@ Events sent to the window:
 | `view` | `View`, once per second and after every command, none while the window is hidden |
 | `intake` | `Intake`: `{ kind: "file", path }` or `{ kind: "magnet", link }` from Finder, a browser or a drop |
 | `drag` | `{ over: boolean }` while files are dragged across the window |
-| `menu` | `"add"`, `"paste"`, `"settings"`, `"find"`, `"toggle"`, `"remove"`, `"reveal"` |
+| `menu` | `"add"`, `"settings"`, `"find"`, `"toggle"`, `"remove"`, `"reveal"` |
 | `engine-stopped` | string, why the engine stopped unexpectedly |
 
 `Prefs` (saved by the shell in `prefs.json`):

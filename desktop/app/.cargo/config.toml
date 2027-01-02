@@ -1,4 +1,4 @@
-# Build artifacts live outside the workspace so the codebase-memory watcher never sees them.
+# Build artifacts live outside the workspace, so tools that scan it do not walk through them.
 [build]
 target-dir = "../../../../../../Library/Caches/gop/target"
 
