@@ -30,7 +30,7 @@ const server = createServer(async (request, response) => {
 await new Promise((done) => server.listen(0, "127.0.0.1", done));
 const address = `http://127.0.0.1:${server.address().port}/ui/index.html`;
 
-const profile = mkdtempSync(join(tmpdir(), "gop-check-"));
+const profile = mkdtempSync(join(tmpdir(), "torrent-rust-check-"));
 const chrome = spawn(chromePath, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--force-device-scale-factor=2", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
 const endpoint = await new Promise((done) => {
   let log = "";

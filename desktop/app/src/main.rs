@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The superseedr Contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The macOS shell of Góp. It owns the window and everything the system has to do with it, and carries
+//! The macOS shell of torrent-rust. It owns the window and everything the system has to do with it, and carries
 //! data between the superseedr engine and the page. desktop/CONTRACT.md lists the commands and events.
 
 mod engine;
@@ -36,6 +36,8 @@ use intake::{Inbox, Intake};
 use log::note;
 use prefs::{Prefs, Shown};
 
+/// From the app's first name, Góp. Changing it would make this another app to macOS, without the
+/// torrents and permissions it has.
 const IDENTIFIER: &str = "io.github.phamkhanhminhman97.gop";
 
 pub struct App {
@@ -179,7 +181,7 @@ fn take_intake(app: AppHandle) -> Vec<Intake> {
 
 fn main() {
     let user = env::home_dir().expect("the user has a home folder");
-    let home = env::var_os("GOP_DIR").map_or_else(
+    let home = env::var_os("TORRENT_RUST_DIR").map_or_else(
         || user.join("Library/Application Support").join(IDENTIFIER),
         PathBuf::from,
     );
@@ -193,14 +195,17 @@ fn main() {
         .collect();
     let socket = match single::claim(&home, &given) {
         Ok(Some(socket)) => socket,
-        Ok(None) => return println!("Góp is already running"),
+        Ok(None) => return println!("torrent-rust is already running"),
         Err(e) => {
-            eprintln!("Góp could not start: {e}");
+            eprintln!("torrent-rust could not start: {e}");
             process::exit(1);
         }
     };
     log::start(&home);
-    note(format!("Góp {} started", env!("CARGO_PKG_VERSION")));
+    note(format!(
+        "torrent-rust {} started",
+        env!("CARGO_PKG_VERSION")
+    ));
 
     let options = Options {
         home: home.clone(),

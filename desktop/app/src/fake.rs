@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The superseedr Contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! A stand-in for the engine, to try the window without a network: GOP_FAKE=1. It starts from
+//! A stand-in for the engine, to try the window without a network: TORRENT_RUST_FAKE=1. It starts from
 //! fixtures/view.json, downloads nothing, and answers every command. Its files are small text files
 //! in the data folder, so that Finder has something to show.
 

@@ -5,9 +5,9 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Góp</string>
+	<string>torrent-rust</string>
 	<key>CFBundleExecutable</key>
-	<string>gop</string>
+	<string>torrent-rust</string>
 	<key>CFBundleIconFile</key>
 	<string>icon</string>
 	<key>CFBundleIdentifier</key>
@@ -15,7 +15,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Góp</string>
+	<string>torrent-rust</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -31,9 +31,9 @@
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 The superseedr Contributors. GPL-3.0-or-later</string>
 	<key>NSDownloadsFolderUsageDescription</key>
-	<string>Góp saves what you download here.</string>
+	<string>torrent-rust saves what you download here.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Góp exchanges pieces with other torrent apps on your network.</string>
+	<string>torrent-rust exchanges pieces with other torrent apps on your network.</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>

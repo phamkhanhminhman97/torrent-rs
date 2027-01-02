@@ -1,4 +1,4 @@
-# Góp: hướng thiết kế
+# torrent-rust: hướng thiết kế
 
 > Reading this as: a macOS utility for one person who downloads files and sometimes wonders why it is slow, in the language of Liquid Glass over one body of honey. Dial: ENERGY 3 / RHYTHM 2 / MOTION 2.
 

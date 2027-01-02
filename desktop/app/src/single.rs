@@ -23,12 +23,12 @@ use crate::{
     window,
 };
 
-const SOCKET: &str = "gop.sock";
+const SOCKET: &str = "app.sock";
 
 /// The first instance gets the socket to listen on. For any other this returns None, after the first
 /// one has been told.
 pub fn claim(home: &Path, items: &[Intake]) -> io::Result<Option<UnixListener>> {
-    let lock = File::create(home.join("gop.lock"))?;
+    let lock = File::create(home.join("app.lock"))?;
     if lock.try_lock().is_ok() {
         // The lock lasts as long as the file stays open, which is until the app ends.
         std::mem::forget(lock);

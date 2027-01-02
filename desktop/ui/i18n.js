@@ -36,7 +36,7 @@ const vi = {
   rowWaiting: "Đang chờ mảnh",
 
   helping: (n) => `${n} người đang góp`,
-  whyNoPeers: "Chưa nối được với ai có file này. Góp vẫn đang tìm.",
+  whyNoPeers: "Chưa nối được với ai có file này. torrent-rust vẫn đang tìm.",
   whyInfo: (n) => (n ? `Đang hỏi ${n} người để lấy danh sách file.` : "Đang tìm người có file này để lấy danh sách file."),
   whyUnavailable: (n) => `Còn ${n} mảnh mà không ai đang kết nối có. Phải chờ người có đủ file quay lại.`,
   whyWaiting: (n) => `Đã nối với ${n} người, đang chờ họ gửi mảnh.`,
@@ -103,7 +103,7 @@ const vi = {
   addLinkHint: "Dán link bắt đầu bằng magnet:",
   addRead: "Xem danh sách file",
   addBadLink: "Đây không phải link magnet. Link đúng bắt đầu bằng magnet:?xt=urn:bti…",
-  addNotTorrent: "Góp chỉ thêm được file .torrent và link magnet.",
+  addNotTorrent: "torrent-rust chỉ thêm được file .torrent và link magnet.",
   addFinding: "Đang tìm người có file này",
   addAsking: (n) => `Đang hỏi ${n} người để lấy danh sách file`,
   addFindingNote: "Thường mất vài giây. Nếu ít người chia sẻ thì có thể lâu hơn.",
@@ -149,7 +149,7 @@ const vi = {
   setPortUnknown: "Chưa có ai nối vào từ bên ngoài. Vẫn tải được, có thể chậm hơn.",
   setInterface: "Chỉ dùng kết nối",
   setInterfaceAny: "Mọi kết nối",
-  setInterfaceNote: "Chọn VPN thì Góp ngừng hẳn khi VPN tắt, không chuyển sang mạng thường.",
+  setInterfaceNote: "Chọn VPN thì torrent-rust ngừng hẳn khi VPN tắt, không chuyển sang mạng thường.",
   setInterfaceGone: (name) => `${name} (đang tắt)`,
   setLook: "Giao diện",
   setTheme: "Nền",
@@ -158,9 +158,9 @@ const vi = {
   languages: { system: "Theo máy", vi: "Tiếng Việt", en: "English" },
 
   blocked: (why) => `Không kết nối được mạng. ${why}`,
-  blockedInterface: (name) => `Kết nối ${name} đang tắt nên Góp ngừng tải, không chuyển sang mạng khác. Bật lại nó, hoặc chọn kết nối khác trong Cài đặt.`,
+  blockedInterface: (name) => `Kết nối ${name} đang tắt nên torrent-rust ngừng tải, không chuyển sang mạng khác. Bật lại nó, hoặc chọn kết nối khác trong Cài đặt.`,
   engineError: (why) => `Có lỗi: ${why}`,
-  engineStopped: (why) => `Phần tải đã dừng: ${why}. Thoát Góp rồi mở lại.`,
+  engineStopped: (why) => `Phần tải đã dừng: ${why}. Thoát torrent-rust rồi mở lại.`,
   dismiss: "Đã hiểu",
 };
 
@@ -202,7 +202,7 @@ const en = {
   rowWaiting: "Waiting for pieces",
 
   helping: (n) => (n === 1 ? "1 peer connected" : `${n} peers connected`),
-  whyNoPeers: "No peers yet. Góp is still looking.",
+  whyNoPeers: "No peers yet. torrent-rust is still looking.",
   whyInfo: (n) => (n ? `Asking ${n} ${n === 1 ? "peer" : "peers"} for the file list.` : "Looking for peers who can send the file list."),
   whyUnavailable: (n) => `${n} ${n === 1 ? "piece is" : "pieces are"} missing from everyone connected. They will come once a peer with the full files returns.`,
   whyWaiting: (n) => `Connected to ${n} ${n === 1 ? "peer" : "peers"}, waiting for them to send pieces.`,
@@ -269,7 +269,7 @@ const en = {
   addLinkHint: "Paste a link that starts with magnet:",
   addRead: "Show files",
   addBadLink: "That is not a magnet link. A valid one starts with magnet:?xt=urn:bti…",
-  addNotTorrent: "Góp can only add .torrent files and magnet links.",
+  addNotTorrent: "torrent-rust can only add .torrent files and magnet links.",
   addFinding: "Looking for peers",
   addAsking: (n) => `Asking ${n} ${n === 1 ? "peer" : "peers"} for the file list`,
   addFindingNote: "This usually takes a few seconds, longer when few people share it.",
@@ -315,7 +315,7 @@ const en = {
   setPortUnknown: "Nobody has connected from outside yet. Downloads still work, maybe slower.",
   setInterface: "Use only this connection",
   setInterfaceAny: "Any connection",
-  setInterfaceNote: "Pick your VPN and Góp stops when it drops, instead of moving to your normal network.",
+  setInterfaceNote: "Pick your VPN and torrent-rust stops when it drops, instead of moving to your normal network.",
   setInterfaceGone: (name) => `${name} (off)`,
   setLook: "Appearance",
   setTheme: "Background",
@@ -324,9 +324,9 @@ const en = {
   languages: { system: "Match system", vi: "Tiếng Việt", en: "English" },
 
   blocked: (why) => `No network connection. ${why}`,
-  blockedInterface: (name) => `${name} is off, so Góp has stopped and will not use another network. Turn it back on, or pick another connection in Settings.`,
+  blockedInterface: (name) => `${name} is off, so torrent-rust has stopped and will not use another network. Turn it back on, or pick another connection in Settings.`,
   engineError: (why) => `Something went wrong: ${why}`,
-  engineStopped: (why) => `Downloading has stopped: ${why}. Quit Góp and open it again.`,
+  engineStopped: (why) => `Downloading has stopped: ${why}. Quit torrent-rust and open it again.`,
   dismiss: "OK",
 };
 

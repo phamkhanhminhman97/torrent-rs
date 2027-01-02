@@ -4,18 +4,18 @@
 > Về git, an toàn và công cụ, file đó thắng nếu file này nói khác.
 <!-- workspace:end -->
 
-# Góp, chỉ dẫn cho agent
+# torrent-rust, chỉ dẫn cho agent
 
-Repo này là [superseedr](https://github.com/Jagalite/superseedr) v1.0.18, engine BitTorrent chạy trong terminal của người khác, cộng thêm **Góp**, app torrent cho macOS của người dùng chạy trên cùng engine. Góp bản 0.1.0 cài ở `/Applications/Góp.app` ngày 30/12/2026. Trên GitHub repo tên `torrent-rs`, **công khai**, giấy phép GPL-3.0-or-later.
+Repo này là [superseedr](https://github.com/Jagalite/superseedr) v1.0.18, engine BitTorrent chạy trong terminal của người khác, cộng thêm **torrent-rust**, app torrent cho macOS của người dùng chạy trên cùng engine. Tên cũ của app là Góp, đổi ngày 02/01/2027. Bản 0.1.0 cài ở `/Applications/torrent-rust.app`. Trên GitHub repo tên `torrent-rs`, **công khai**, giấy phép GPL-3.0-or-later.
 
 ## Phần nào của ai
 
 | Chỗ | Của ai | Khi sửa |
 |---|---|---|
-| `desktop/` | Người dùng | App Góp: `app/` là vỏ Tauri 2, `ui/` là giao diện không có bước build (chữ ở `ui/i18n.js`, chữ của thanh menu ở `app/src/menu.rs`, luôn đủ tiếng Việt và tiếng Anh), `preview/` để thử giao diện trong Chrome, `scripts/` để đóng gói |
+| `desktop/` | Người dùng | App torrent-rust: `app/` là vỏ Tauri 2, `ui/` là giao diện không có bước build (chữ ở `ui/i18n.js`, chữ của thanh menu ở `app/src/menu.rs`, luôn đủ tiếng Việt và tiếng Anh), `preview/` để thử giao diện trong Chrome, `scripts/` để đóng gói |
 | `src/desktop/`, `tests/desktop.rs` | Người dùng | Cầu nối giữa engine và app, chỉ có khi bật feature `desktop` |
 | Các file liệt kê ở mục "File gốc đã chạm" của [`desktop/docs/engine.md`](desktop/docs/engine.md) | Upstream, đã sửa | Giữ thay đổi nhỏ và nằm sau feature `desktop`. Chạm thêm file thì ghi vào bảng đó |
-| Còn lại, gồm phần khác của `src/`, `web/`, `docs/`, `agentic_plans/`, `integration_tests/`, `npm/`, `packaging/` | Upstream | Không sửa. Tài liệu ở đó nói về bản terminal. Trong `README.md` chỉ khung ghi chú đầu file là của người dùng |
+| Còn lại, gồm phần khác của `src/`, `web/`, `docs/`, `agentic_plans/`, `integration_tests/`, `npm/`, `packaging/` | Upstream | Không sửa. Tài liệu ở đó nói về bản terminal. `README.md` đã viết lại cho app, không còn là bản của upstream |
 
 Xem đúng phần người dùng đã thêm bằng `git diff --stat 5024c05b HEAD`. Commit `5024c05b` là nguyên mã superseedr v1.0.18 gộp một lần.
 
@@ -41,8 +41,8 @@ Xem đúng phần người dùng đã thêm bằng `git diff --stat 5024c05b HEA
 
 ## Dễ sai
 
-- Chạy thử luôn đặt `GOP_DIR=/tmp/<thư mục>`, thiếu nó là app dùng dữ liệu thật. `GOP_FAKE=1` thì chạy với engine giả, không cần mạng.
-- `desktop/app` đặt thư mục build ở `~/Library/Caches/gop/target`. Chạy `cargo` ở gốc repo thì file build rơi vào `target/` trong workspace, nên đặt `CARGO_TARGET_DIR` ra ngoài trước.
+- Chạy thử luôn đặt `TORRENT_RUST_DIR=/tmp/<thư mục>`, thiếu nó là app dùng dữ liệu thật. `TORRENT_RUST_FAKE=1` thì chạy với engine giả, không cần mạng.
+- `desktop/app` đặt thư mục build ở `~/Library/Caches/torrent-rust/target`. Chạy `cargo` ở gốc repo thì file build rơi vào `target/` trong workspace, nên đặt `CARGO_TARGET_DIR` ra ngoài trước.
 - Máy này dùng Rust của Homebrew, không có `rustup`, nên `rust-toolchain.toml` của upstream không có tác dụng (02/01/2027).
 - Không có CI. Workflow của upstream đã gỡ, nên các link tới `.github/workflows/` trong tài liệu upstream bị hỏng là bình thường.
 - Remote `upstream` đã khoá push. Lịch sử không có mốc chung với upstream nên `git merge` thường không dùng được. Muốn lấy bản mới thì áp phần khác nhau giữa `42cebd7b` (mốc v1.0.18 của upstream) và `upstream/main`, như mục 7 của [`../yt-rs/YT-RS.md`](../yt-rs/YT-RS.md). Cách này chưa thử ở repo này.

@@ -40,7 +40,7 @@ impl Engine {
             .stack_size(8 << 20)
             .spawn(move || {
                 let result = catch_unwind(AssertUnwindSafe(|| {
-                    if std::env::var_os("GOP_FAKE").is_some_and(|v| v == "1") {
+                    if std::env::var_os("TORRENT_RUST_FAKE").is_some_and(|v| v == "1") {
                         runtime.block_on(fake::run(options, inbox, view, stopped))
                     } else {
                         runtime.block_on(desktop::run(options, inbox, view, stopped))

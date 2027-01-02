@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The superseedr Contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The menu bar. The items that belong to Góp only tell the page what was chosen.
+//! The menu bar. The items that belong to torrent-rust only tell the page what was chosen.
 
 use tauri::{
     AppHandle, Emitter, Wry,
@@ -19,7 +19,7 @@ pub fn set(app: &AppHandle, words: Words) -> tauri::Result<()> {
         |id: &str, text: &str, keys: &str| MenuItem::with_id(app, id, text, true, Some(keys));
     let line = || PredefinedMenuItem::separator(app);
     let about = AboutMetadata {
-        name: Some("Góp".into()),
+        name: Some("torrent-rust".into()),
         version: Some(app.package_info().version.to_string()),
         copyright: Some("© 2026 The superseedr Contributors".into()),
         credits: Some(
@@ -31,14 +31,14 @@ pub fn set(app: &AppHandle, words: Words) -> tauri::Result<()> {
         ),
         ..AboutMetadata::default()
     };
-    let gop = Submenu::with_items(
+    let own = Submenu::with_items(
         app,
-        "Góp",
+        "torrent-rust",
         true,
         &[
             &PredefinedMenuItem::about(
                 app,
-                Some(say("Giới thiệu về Góp", "About Góp")),
+                Some(say("Giới thiệu về torrent-rust", "About torrent-rust")),
                 Some(about),
             )?,
             &line()?,
@@ -46,11 +46,11 @@ pub fn set(app: &AppHandle, words: Words) -> tauri::Result<()> {
             &line()?,
             &PredefinedMenuItem::services(app, Some(say("Dịch vụ", "Services")))?,
             &line()?,
-            &PredefinedMenuItem::hide(app, Some(say("Ẩn Góp", "Hide Góp")))?,
+            &PredefinedMenuItem::hide(app, Some(say("Ẩn torrent-rust", "Hide torrent-rust")))?,
             &PredefinedMenuItem::hide_others(app, Some(say("Ẩn các app khác", "Hide Others")))?,
             &PredefinedMenuItem::show_all(app, Some(say("Hiện tất cả", "Show All")))?,
             &line()?,
-            &PredefinedMenuItem::quit(app, Some(say("Thoát Góp", "Quit Góp")))?,
+            &PredefinedMenuItem::quit(app, Some(say("Thoát torrent-rust", "Quit torrent-rust")))?,
         ],
     )?;
     let file = Submenu::with_items(
@@ -111,7 +111,7 @@ pub fn set(app: &AppHandle, words: Words) -> tauri::Result<()> {
     )?;
     app.set_menu(Menu::<Wry>::with_items(
         app,
-        &[&gop, &file, &edit, &torrent, &windows],
+        &[&own, &file, &edit, &torrent, &windows],
     )?)?;
     windows.set_as_windows_menu_for_nsapp()
 }
